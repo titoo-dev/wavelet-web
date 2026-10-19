@@ -35,6 +35,7 @@ src/
 │   ├── api/auth/[...all]/   # better-auth handler
 │   ├── api/v1/              # API — library, search, shares, streaming, internal/gc (cron)
 │   │   └── _lib/helpers.ts  # Shared helpers (ok, fail, handleError, requireDeezerAndApp, requireAdmin)
+│   ├── launch/              # Public launch page (always dark: hero wave, film, pinned tour, bento, web + Android, sign-up); assets in public/launch/
 │   └── share/t/[shareId]/   # Public share player + OG image
 ├── components/
 │   ├── audio/               # Player (floating pill, bottom-center), MiniPlayer (preview pill), FullscreenPlayer, SeekBar
@@ -139,6 +140,7 @@ CI runs on every PR (`.github/workflows/ci.yml`): tests + coverage gate + `tsc -
 | Bearer auth (native clients) | `src/lib/auth.ts` (better-auth `bearer()` plugin) | `auth.test.ts` |
 | Lyrics lookup (LRCLIB get → Deezer → scored search) | `src/lib/lyrics/{match,lrc,deezer-sync,resolve,cache}.ts`, `src/app/api/v1/lyrics/[trackId]/route.ts`, `src/stores/useLyricsStore.ts` | `match.test.ts`, `lrc.test.ts`, `resolve.test.ts`, `cache.test.ts`, `route.test.ts`, `useLyricsStore.test.ts` |
 | Spotify import (≤ 1000 tracks: read → match in batches of 50 → save; runs on after the dialog closes) | `src/lib/spotify/{import,import-run,link-input}.ts`, `src/stores/useSpotifyImportStore.ts`, `src/app/api/v1/playlists/import/spotify/{playlist,match,save}/route.ts`, `src/components/motion/WavyProgress.tsx`, `components/playlists/SpotifyLinksField.tsx` (one item per pasted link) (UI: `components/playlists/ImportSpotifyDialog.tsx` + `ImportStage.tsx`, mounted in `(main)/layout.tsx`) | `import.test.ts`, `import-run.test.ts`, `useSpotifyImportStore.test.ts`, `route.test.ts` ×3, `WavyProgress.test.tsx`, `ImportStage.test.tsx`, `link-input.test.ts`, `SpotifyLinksField.test.tsx` |
+| Launch sign-ups (/launch page: lower-cased email stored once, `already` on repeat, honeypot, 6 / 10 min per address, Resend mail after the response once per address) + M3 shape morph maths | `src/lib/launch/signup.ts`, `src/app/api/v1/launch/signup/route.ts`, `src/app/launch/_lib/shapes.ts` | `signup.test.ts`, `route.test.ts`, `shapes.test.ts` |
 | Artist / album links (id, else name / title fallback) | `src/lib/entity-links.ts`, `src/components/links/EntityLink.tsx`, `src/components/audio/leave-player.ts` (resolved by `artist/page.tsx` `?name=`, `album/page.tsx` `?title=`) | `entity-links.test.ts`, `EntityLink.test.tsx`, `leave-player.test.ts` |
 
 ### Fix-bug-once strategy (read this before fixing anything)
@@ -190,6 +192,7 @@ SharedTrack     ── public share links (shareId unique; one per userId + trac
 Album / AlbumTrack, SavedTrack, RecentPlay ── per-user library; they ref-count StoredTrack files (see library.ts)
 TrackMatch      ── Spotify → Deezer match cache
 Verification    ── better-auth verification tokens
+LaunchSignup    ── /launch emails (email unique, platform android | web, source, sentAt once the download link went out)
 ```
 
 ## Conventions

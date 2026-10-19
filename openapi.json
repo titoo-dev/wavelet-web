@@ -49,6 +49,10 @@
 			"description": "Synced (LRC) and plain lyrics"
 		},
 		{
+			"name": "Launch",
+			"description": "Public launch page sign-ups"
+		},
+		{
 			"name": "Shares",
 			"description": "Public track share links"
 		},
@@ -2999,6 +3003,91 @@
 				}
 			}
 		},
+		"/api/v1/launch/signup": {
+			"post": {
+				"tags": [
+					"Launch"
+				],
+				"operationId": "launchSignup",
+				"summary": "Leave an email on the /launch page to get the app (no auth)",
+				"description": "Stores the email once (trimmed, lower-cased). Signing up again only refreshes `platform` and answers 200 `already`; a new address answers 201 `subscribed`.\nWhen `RESEND_API_KEY`, `LAUNCH_FROM_EMAIL` and `LAUNCH_APK_URL` are set, the download link is mailed after the response, once per address (`sentAt`). `downloadUrl` is `LAUNCH_APK_URL`, or null.\n`company` is a honeypot: when filled, the request is accepted (201) and nothing is stored. Limited to 6 sign-ups per client address per 10 min (per server instance): over it → 429 `RATE_LIMITED` + `Retry-After`.",
+				"security": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"email": {
+										"type": "string",
+										"format": "email",
+										"maxLength": 254
+									},
+									"platform": {
+										"type": "string",
+										"enum": [
+											"android",
+											"web"
+										],
+										"default": "android"
+									},
+									"source": {
+										"type": "string",
+										"description": "utm_source / ref of the visit (url-safe, ≤ 48 chars, else dropped)"
+									},
+									"company": {
+										"type": "string",
+										"description": "Honeypot — leave empty"
+									}
+								},
+								"required": [
+									"email"
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Already signed up",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/LaunchSignupEnvelope"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "Signed up",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/LaunchSignupEnvelope"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/BadRequest"
+					},
+					"429": {
+						"$ref": "#/components/responses/SignupRateLimited"
+					},
+					"500": {
+						"$ref": "#/components/responses/InternalError"
+					}
+				},
+				"x-error-codes": [
+					"INVALID_BODY",
+					"INVALID_EMAIL",
+					"INVALID_PLATFORM",
+					"RATE_LIMITED",
+					"INTERNAL_ERROR"
+				]
+			}
+		},
 		"/api/v1/shares/{shareId}/stream": {
 			"parameters": [
 				{
@@ -3712,6 +3801,16 @@
 					}
 				}
 			},
+			"SignupRateLimited": {
+				"description": "`RATE_LIMITED` — over 6 sign-ups from this address in 10 min; see `Retry-After`",
+				"content": {
+					"application/json": {
+						"schema": {
+							"$ref": "#/components/schemas/ErrorResponse"
+						}
+					}
+				}
+			},
 			"UpstreamError": {
 				"description": "Upstream (Spotify) error",
 				"content": {
@@ -3813,6 +3912,27 @@
 			}
 		},
 		"schemas": {
+			"LaunchSignupResult": {
+				"type": "object",
+				"properties": {
+					"status": {
+						"type": "string",
+						"enum": [
+							"subscribed",
+							"already"
+						]
+					},
+					"downloadUrl": {
+						"type": "string",
+						"nullable": true,
+						"description": "LAUNCH_APK_URL when set (null for honeypot hits)"
+					}
+				},
+				"required": [
+					"status",
+					"downloadUrl"
+				]
+			},
 			"ErrorResponse": {
 				"type": "object",
 				"properties": {
@@ -6621,6 +6741,24 @@
 					},
 					"data": {
 						"$ref": "#/components/schemas/PublicShare"
+					}
+				},
+				"required": [
+					"success",
+					"data"
+				]
+			},
+			"LaunchSignupEnvelope": {
+				"type": "object",
+				"properties": {
+					"success": {
+						"type": "boolean",
+						"enum": [
+							true
+						]
+					},
+					"data": {
+						"$ref": "#/components/schemas/LaunchSignupResult"
 					}
 				},
 				"required": [

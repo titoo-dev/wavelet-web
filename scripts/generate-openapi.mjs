@@ -73,6 +73,13 @@ const audioBinary = {
 
 // ── Schemas ──
 const schemas = {
+	LaunchSignupResult: obj(
+		{
+			status: str({ enum: ["subscribed", "already"] }),
+			downloadUrl: nstr({ description: "LAUNCH_APK_URL when set (null for honeypot hits)" }),
+		},
+		["status", "downloadUrl"]
+	),
 	ErrorResponse: obj(
 		{
 			success: bool({ enum: [false] }),
@@ -1358,6 +1365,38 @@ const paths = {
 			responses: { ...okRes("DeletedEnvelope", obj({ deleted: bool({ enum: [true] }) }, ["deleted"])), 403: err("Forbidden"), ...E_404, ...E_USER },
 		},
 	},
+	"/api/v1/launch/signup": {
+		post: {
+			tags: ["Launch"],
+			operationId: "launchSignup",
+			summary: "Leave an email on the /launch page to get the app (no auth)",
+			description: [
+				"Stores the email once (trimmed, lower-cased). Signing up again only refreshes `platform` and answers 200 `already`; a new address answers 201 `subscribed`.",
+				"When `RESEND_API_KEY`, `LAUNCH_FROM_EMAIL` and `LAUNCH_APK_URL` are set, the download link is mailed after the response, once per address (`sentAt`). `downloadUrl` is `LAUNCH_APK_URL`, or null.",
+				"`company` is a honeypot: when filled, the request is accepted (201) and nothing is stored. Limited to 6 sign-ups per client address per 10 min (per server instance): over it → 429 `RATE_LIMITED` + `Retry-After`.",
+			].join("\n"),
+			security: noAuth,
+			requestBody: body(
+				obj(
+					{
+						email: str({ format: "email", maxLength: 254 }),
+						platform: str({ enum: ["android", "web"], default: "android" }),
+						source: str({ description: "utm_source / ref of the visit (url-safe, ≤ 48 chars, else dropped)" }),
+						company: str({ description: "Honeypot — leave empty" }),
+					},
+					["email"]
+				)
+			),
+			responses: {
+				...okRes("LaunchSignupEnvelope", ref("LaunchSignupResult"), "Already signed up"),
+				...okRes("LaunchSignupEnvelope", ref("LaunchSignupResult"), "Signed up", "201"),
+				...E_400,
+				429: err("SignupRateLimited"),
+				500: err("InternalError"),
+			},
+			"x-error-codes": ["INVALID_BODY", "INVALID_EMAIL", "INVALID_PLATFORM", "RATE_LIMITED", "INTERNAL_ERROR"],
+		},
+	},
 	"/api/v1/shares/{shareId}/stream": {
 		parameters: [pathParam("shareId", "Public share id")],
 		get: {
@@ -1556,6 +1595,7 @@ const responses = {
 	NotFound: errorRes("`NOT_FOUND`"),
 	Gone: errorRes("`EXPIRED` or `SHARE_OWNER_OFFLINE`"),
 	RateLimited: errorRes("Upstream rate limit"),
+	SignupRateLimited: errorRes("`RATE_LIMITED` — over 6 sign-ups from this address in 10 min; see `Retry-After`"),
 	UpstreamError: errorRes("Upstream (Spotify) error"),
 	ServiceUnavailable: errorRes("Service not configured"),
 	NoDeezer: errorRes("`NO_DEEZER` — no user nor service Deezer session available"),
@@ -1613,6 +1653,7 @@ const spec = {
 		{ name: "Playlists", description: "User playlists + Spotify import" },
 		{ name: "Recent plays", description: "Listening history (drives server-side file cache lifecycle)" },
 		{ name: "Lyrics", description: "Synced (LRC) and plain lyrics" },
+		{ name: "Launch", description: "Public launch page sign-ups" },
 		{ name: "Shares", description: "Public track share links" },
 		{ name: "Streaming", description: "Audio playback endpoints" },
 		{ name: "Settings", description: "Engine settings and UI preferences" },

@@ -396,3 +396,20 @@ model SharedTrack {
   @@index([trackId])
   @@map("shared_track")
 }
+
+// ─── Launch sign-ups (public /launch page) ───
+//
+// Emails left on the landing page to get the Android app. One row per email
+// (lower-cased): signing up again only refreshes the platform. `sentAt` is set
+// once the download link went out (LAUNCH_APK_URL + RESEND_API_KEY).
+
+model LaunchSignup {
+  id        String    @id @default(cuid())
+  email     String    @unique
+  platform  String    @default("android") // "android" | "web"
+  source    String?   // utm_source / ref of the visit
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+
+  @@map("launch_signup")
+}
